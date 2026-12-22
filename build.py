@@ -21,11 +21,13 @@ import segno
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
 from pillow_heif import register_heif_opener
 
+from betul import improve
+
 register_heif_opener()
 
 WATERMARK = "© Yusreiartworks"  # sama dengan tulisan hak cipta laman
 SIZES = {"l": 1600, "s": 800}  # sisi terpanjang, piksel
-RECIPE = "6"  # naikkan nombor ini jika rupa watermark atau saiz diubah
+RECIPE = "7"  # naikkan nombor ini jika rupa watermark, saiz atau pembetulan cahaya diubah
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 FOLDER = "application/vnd.google-apps.folder"
 API = "https://www.googleapis.com/drive/v3/files"
@@ -134,6 +136,16 @@ def stamp(im):
     return im
 
 
+def wish(photo):
+    """#asal: jangan sentuh gambar ini. #betulkan: betulkan juga masalah yang ringan."""
+    tags = re.findall(r"(?i)#(asal|betulkan)\b", f"{photo['name']} {photo['caption']}")
+    return tags[0].lower() if tags else ""
+
+
+def untag(text):
+    return re.sub(r"(?i)\s*#(asal|betulkan)\b", "", text).strip()
+
+
 def title_of(name):
     """Nama fail kamera (DSCF9999, IMG_2026...) bukan tajuk; nama lain ialah tajuk."""
     stem = Path(name).stem.replace("_", " ").strip()
@@ -168,7 +180,8 @@ def segno_png(url):
 
 
 def process(photo):
-    pid = hashlib.sha256(f"{RECIPE}|{WATERMARK}|{photo['key']}".encode()).hexdigest()[:20]
+    want = wish(photo)
+    pid = hashlib.sha256(f"{RECIPE}|{WATERMARK}|{want}|{photo['key']}".encode()).hexdigest()[:20]
     files = {s: CACHE / f"{pid}-{s}.jpg" for s in SIZES}
     # Tarikh gambar diambil: daripada Drive, jika tiada daripada EXIF gambar itu sendiri.
     taken, note = photo["taken"], CACHE / f"{pid}.txt"
@@ -177,6 +190,13 @@ def process(photo):
             exif = raw.getexif().get_ifd(0x8769)
             note.write_text(clean_date(exif.get(36867) or exif.get(36868)))
             full = to_srgb(ImageOps.exif_transpose(raw))
+        full.thumbnail((SIZES["l"],) * 2, Image.Resampling.LANCZOS)
+        if want != "asal":  # gambar yang sudah elok dipulangkan tanpa perubahan
+            try:
+                full, fixed = improve(full, force=want == "betulkan")
+                print("Pembetulan:", ", ".join(fixed) or "tidak perlu")
+            except Exception as e:  # gambar tetap dipaparkan seperti asal
+                print(f"Pembetulan gagal, gambar asal digunakan: {type(e).__name__}")
         for s, edge in SIZES.items():
             im = full.copy()
             im.thumbnail((edge, edge), Image.Resampling.LANCZOS)
@@ -191,8 +211,8 @@ def process(photo):
         shutil.copy(f, SITE / "img" / f.name)
     with Image.open(files["l"]) as im:
         w, h = im.size
-    return {"id": pid, "w": w, "h": h, "title": title_of(photo["name"]),
-            "caption": photo["caption"], "album": photo["album"],
+    return {"id": pid, "w": w, "h": h, "title": title_of(untag(Path(photo["name"]).stem) + ".jpg"),
+            "caption": untag(photo["caption"]), "album": photo["album"],
             "year": date[:4], "day": date[:10], "dated": bool(taken), "date": date, "guess": not taken}
 
 

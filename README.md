@@ -9,6 +9,20 @@ secara automatik, dan memaparkannya di GitHub Pages. Gambar asal tidak diterbitk
 - **Album:** buat subfolder; namanya menjadi nama album.
 - **Tajuk:** nama fail menjadi tajuk, kecuali nama kamera seperti DSCF9999.
 
+## Pembetulan cahaya automatik
+
+Setiap gambar diukur sebelum dipaparkan, berdasarkan kecerahan wajah. Gambar yang elok
+**tidak disentuh**. Hanya gambar yang jelas terlebih cahaya, terlalu gelap, ada bayang keras
+atau warnanya terlalu pekat dibetulkan. Fail asal di Drive tidak berubah.
+
+Untuk menentukannya sendiri, tambah tanda pada nama fail (atau Description) di Drive:
+
+- `#asal`: jangan sentuh gambar ini. Contoh: `DSCF1234 #asal.jpg`
+- `#betulkan`: betulkan juga masalah yang ringan.
+
+Tanda ini tidak dipaparkan di laman. Bahagian yang sudah putih sepenuhnya tidak boleh
+dipulihkan daripada JPEG; ia hanya dilembutkan.
+
 ## Persediaan sekali sahaja
 
 1. Google Cloud Console: cipta projek, aktifkan Google Drive API, cipta service
