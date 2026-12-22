@@ -64,3 +64,20 @@ dialog.out .bar{opacity:0}
 @media(prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}}
 img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 @media(max-width:700px){#grid{--max:2}nav{gap:0 16px}}
+
+/* Kad kongsi dengan kod QR. */
+header{position:relative}
+#share{position:absolute;top:clamp(14px,2.1vw,30px);right:var(--gut);color:var(--dim)}
+#share:hover{color:var(--ink)}
+#card{background:none}
+#card[open]{display:grid;place-items:center}
+#card::backdrop{background:rgb(16 16 16/.72)}
+.sheet{width:min(92vw,390px);max-height:96dvh;overflow:auto;padding:16px 16px 10px;background:#fafafa;color:var(--ink);text-align:center}
+#qr{display:block;width:100%}
+#qr img{display:block;width:auto;max-width:100%;height:auto;max-height:66dvh;margin:auto;-webkit-touch-callout:default}
+#said{margin:10px 0 0;font-size:15px;color:var(--dim);overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px}
+.acts a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none}
+.acts :hover{text-decoration:underline;text-underline-offset:6px}
+#send{font-weight:400;text-decoration:underline;text-underline-offset:6px}
+@media(max-width:350px){h1{text-align:left}}

@@ -193,6 +193,22 @@ $("stage").addEventListener("touchend", e => {
   x0 = null;
 });
 
+/* Kongsi: menu kongsi telefon, atau salin pautan jika pelayar tidak menyokongnya. */
+const page = document.querySelector('meta[property="og:url"]').content;
+async function send() {
+  try {
+    if (navigator.share) return await navigator.share({ title: document.title, url: page });
+    await navigator.clipboard.writeText(page);
+    $("said").textContent = "Pautan sudah disalin.";
+  } catch (e) {
+    if (e.name !== "AbortError") $("said").textContent = page;
+  }
+}
+$("share").onclick = () => $("card").showModal();
+$("qr").onclick = $("send").onclick = send;
+$("hide").onclick = () => $("card").close();
+$("card").onclick = e => { if (e.target === $("card")) $("card").close(); };
+
 // Sukarkan simpanan biasa: klik kanan dan tekan lama. Tangkapan skrin tidak boleh dihalang.
 addEventListener("contextmenu", e => { if (e.target.closest(".photo, #stage")) e.preventDefault(); });
 

@@ -17,6 +17,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+import segno
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
 from pillow_heif import register_heif_opener
 
@@ -143,6 +144,29 @@ def title_of(name):
     return stem
 
 
+def qr_card(url, title):
+    """Kad QR untuk dikongsi atau dicetak: tajuk, kod dan alamat laman."""
+    qr = Image.open(io.BytesIO(segno_png(url))).convert("RGB")
+    card = Image.new("RGB", (1080, 1350), "#fafafa")
+    draw = ImageDraw.Draw(card)
+    draw.rectangle((36, 36, 1043, 1313), outline="#c3c3c7", width=3)
+    draw.text((540, 150), title, font=ImageFont.truetype(FONT, 76), fill="#1d1d1f", anchor="mm")
+    side = qr.width * (800 // qr.width)  # gandaan bulat supaya petak kekal tajam
+    card.paste(qr.resize((side, side), Image.Resampling.NEAREST), ((1080 - side) // 2, 640 - side // 2))
+    draw.text((540, 1130), "Imbas untuk lihat galeri", font=ImageFont.truetype(FONT, 46), fill="#1d1d1f", anchor="mm")
+    address, size = url.removeprefix("https://").rstrip("/"), 38
+    while ImageFont.truetype(FONT, size).getlength(address) > 940:
+        size -= 1
+    draw.text((540, 1215), address, font=ImageFont.truetype(FONT, size), fill="#48484b", anchor="mm")
+    return card
+
+
+def segno_png(url):
+    out = io.BytesIO()
+    segno.make(url, error="q", micro=False).save(out, kind="png", scale=1, border=4, light="#fafafa", dark="#1d1d1f")
+    return out.getvalue()
+
+
 def process(photo):
     pid = hashlib.sha256(f"{RECIPE}|{WATERMARK}|{photo['key']}".encode()).hexdigest()[:20]
     files = {s: CACHE / f"{pid}-{s}.jpg" for s in SIZES}
@@ -184,9 +208,12 @@ def main():
     # Alamat laman ikut nama akaun GitHub semasa, jadi ia tidak ditulis dalam kod.
     owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "local/local").partition("/")
     page = SITE / "index.html"
-    page.write_text(page.read_text("utf-8").replace("{{URL}}", f"https://{owner.lower()}.github.io/{repo}/"), "utf-8")
+    url, html = f"https://{owner.lower()}.github.io/{repo}/", page.read_text("utf-8")
+    page.write_text(html.replace("{{URL}}", url), "utf-8")
+    qr_card(url, re.search(r"<title>(.*?)</title>", html)[1]).save(SITE / "qr.png", optimize=True)
     # Nombor versi pada nama fail, supaya pelayar tidak memaparkan reka bentuk lama.
-    for name, user in (("floral.svg", "style.css"), ("style.css", "index.html"), ("app.js", "index.html")):
+    for name, user in (("floral.svg", "style.css"), ("style.css", "index.html"), ("app.js", "index.html"),
+                       ("qr.png", "index.html")):
         v = hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:8]
         f = SITE / user
         f.write_text(f.read_text("utf-8").replace(name, f"{name}?v={v}"), "utf-8")

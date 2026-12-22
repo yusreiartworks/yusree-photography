@@ -19,6 +19,7 @@
 </head>
 <body>
 <header>
+  <button id="share">Kongsi</button>
   <h1>from my Fujifilm</h1>
   <nav id="albums" aria-label="Album"></nav>
   <nav id="years" aria-label="Tahun"></nav>
@@ -38,6 +39,17 @@
     <button id="prev">Sebelum</button>
     <button id="next">Seterusnya</button>
     <button id="close">Tutup</button>
+  </div>
+</dialog>
+<dialog id="card" aria-label="Kongsi galeri">
+  <div class="sheet">
+    <button id="qr" aria-label="Kongsi pautan galeri"><img src="qr.png" width="1080" height="1350" alt="Kod QR untuk membuka galeri ini"></button>
+    <p id="said" role="status">Tekan QR untuk kongsi, atau imbas dengan kamera.</p>
+    <div class="acts">
+      <button id="send">Kongsi pautan</button>
+      <a href="qr.png" download="qr-galeri.png">Simpan QR</a>
+      <button id="hide">Tutup</button>
+    </div>
   </div>
 </dialog>
 <script src="app.js"></script>
