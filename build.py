@@ -1,0 +1,197 @@
+"""Bina galeri: Google Drive -> salinan kecil bertanda watermark -> folder site/.
+
+Gambar asal hanya wujud dalam memori semasa proses; ia tidak pernah ditulis ke site/.
+Log GitHub boleh dibaca umum, jadi nama fail dan ID Drive tidak dicetak.
+
+  python build.py                 guna Google Drive (GDRIVE_SA_KEY, DRIVE_FOLDER_ID)
+  python build.py --local FOLDER  guna folder tempatan, untuk ujian
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+from pathlib import Path
+
+from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()
+
+WATERMARK = "Yusrei Artwork by Fujifilm"  # sama dengan tajuk laman
+SIZES = {"l": 1600, "s": 800}  # sisi terpanjang, piksel
+RECIPE = "5"  # naikkan nombor ini jika rupa watermark atau saiz diubah
+TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
+FOLDER = "application/vnd.google-apps.folder"
+API = "https://www.googleapis.com/drive/v3/files"
+ROOT = Path(__file__).parent
+FONT = ROOT / "fonts" / "Marcellus-Regular.ttf"  # sama dengan tajuk laman
+SITE, CACHE = ROOT / "site", ROOT / "cache"
+
+
+def drive_photos():
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2 import service_account
+
+    creds = service_account.Credentials.from_service_account_info(
+        json.loads(os.environ["GDRIVE_SA_KEY"]),
+        scopes=["https://www.googleapis.com/auth/drive.readonly"],
+    )
+    http = AuthorizedSession(creds)
+
+    def get(url, **params):
+        r = http.get(url, params={"supportsAllDrives": "true", **params}, timeout=180)
+        if not r.ok:
+            raise SystemExit(f"Google Drive menolak permintaan (HTTP {r.status_code}). "
+                             "Semak kunci, ID folder dan perkongsian folder.")
+        return r
+
+    def walk(folder, album):
+        token = None
+        while True:
+            params = {
+                "q": f"'{folder}' in parents and trashed = false",
+                "fields": "nextPageToken,files(id,name,mimeType,md5Checksum,createdTime,description)",
+                "pageSize": 1000,
+                "includeItemsFromAllDrives": "true",
+            }
+            if token:
+                params["pageToken"] = token
+            page = get(API, **params).json()
+            for f in page.get("files", []):
+                if f["mimeType"] == FOLDER:
+                    yield from walk(f["id"], album or f["name"])
+                elif f["mimeType"] in TYPES:
+                    yield {
+                        "key": f["id"] + f.get("md5Checksum", ""),
+                        "name": f["name"], "album": album,
+                        "caption": f.get("description", ""), "date": f["createdTime"],
+                        "read": lambda i=f["id"]: get(f"{API}/{i}", alt="media").content,
+                    }
+            token = page.get("nextPageToken")
+            if not token:
+                return
+
+    root = os.environ["DRIVE_FOLDER_ID"].strip()
+    # Folder yang tidak dikongsi memberi senarai kosong, bukan ralat; semak dahulu.
+    get(f"{API}/{root}", fields="id")
+    yield from walk(root, "")
+
+
+def local_photos(folder):
+    base = Path(folder)
+    for p in sorted(base.rglob("*")):
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".heic"}:
+            parts = p.relative_to(base).parts
+            yield {"key": str(p) + str(p.stat().st_mtime_ns), "name": p.name,
+                   "album": parts[0] if len(parts) > 1 else "", "caption": "",
+                   "date": str(p.stat().st_mtime_ns), "read": p.read_bytes}
+
+
+def to_srgb(im):
+    icc = im.info.get("icc_profile")
+    if icc and im.mode == "RGB":
+        try:
+            return ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(io.BytesIO(icc)),
+                                             ImageCms.createProfile("sRGB"))
+        except ImageCms.PyCMSError:
+            pass
+    return im.convert("RGB")
+
+
+def stamp(im):
+    """Tiga watermark kecil yang halus, di kiri dan kanan supaya subjek tidak terganggu."""
+    w, h = im.size
+    short = min(w, h)
+    font = ImageFont.truetype(FONT, max(14, round(short * 0.036)))
+    tw = round(font.getlength(WATERMARK))
+    word = Image.new("L", (tw + 8, tw + 8), 0)
+    ImageDraw.Draw(word).text((word.width / 2, word.height / 2), WATERMARK,
+                              font=font, anchor="mm", fill=72)
+    word = word.rotate(28, resample=Image.Resampling.BICUBIC)
+
+    mask = Image.new("L", im.size, 0)
+    for x, y in ((0.23, 0.14), (0.77, 0.5), (0.23, 0.86)):
+        mask.paste(word, (round(w * x - word.width / 2), round(h * y - word.height / 2)))
+
+    # Bayang nipis di belakang huruf putih, supaya ia kelihatan pada gambar cerah.
+    off = max(1, round(short / 700))
+    im.paste((0, 0, 0), (off, off), mask)
+    im.paste((255, 255, 255), (0, 0), mask)
+    return im
+
+
+def title_of(name):
+    """Nama fail kamera (DSCF9999, IMG_2026...) bukan tajuk; nama lain ialah tajuk."""
+    stem = Path(name).stem.replace("_", " ").strip()
+    if re.match(r"(?i)(img|dscf?|dscn|pxl|mvimg)[\s\-]*\d{3,}", stem):
+        return ""
+    if re.fullmatch(r"(?i)(img|dscf?|dscn|pxl|p|wa|mvimg|photo|screenshot)?[\s\d\-().~]*(wa\d+)?", stem):
+        return ""
+    return stem
+
+
+def process(photo):
+    pid = hashlib.sha256(f"{RECIPE}|{WATERMARK}|{photo['key']}".encode()).hexdigest()[:20]
+    files = {s: CACHE / f"{pid}-{s}.jpg" for s in SIZES}
+    if not all(f.exists() for f in files.values()):
+        with Image.open(io.BytesIO(photo["read"]())) as raw:
+            full = to_srgb(ImageOps.exif_transpose(raw))
+        for s, edge in SIZES.items():
+            im = full.copy()
+            im.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+            clean = Image.new("RGB", im.size)  # tiada EXIF atau lokasi GPS
+            clean.paste(im)
+            tmp = files[s].with_suffix(".tmp")
+            stamp(clean).save(tmp, "JPEG", quality=84, optimize=True, progressive=True)
+            tmp.replace(files[s])
+    for f in files.values():
+        shutil.copy(f, SITE / "img" / f.name)
+    with Image.open(files["l"]) as im:
+        w, h = im.size
+    return {"id": pid, "w": w, "h": h, "title": title_of(photo["name"]),
+            "caption": photo["caption"], "album": photo["album"], "date": photo["date"]}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--local")
+    args = ap.parse_args()
+    photos = list(local_photos(args.local) if args.local else drive_photos())
+
+    shutil.rmtree(SITE, ignore_errors=True)
+    shutil.copytree(ROOT / "web", SITE)
+    (SITE / "img").mkdir()
+    # Alamat laman ikut nama akaun GitHub semasa, jadi ia tidak ditulis dalam kod.
+    owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "local/local").partition("/")
+    page = SITE / "index.html"
+    page.write_text(page.read_text("utf-8").replace("{{URL}}", f"https://{owner.lower()}.github.io/{repo}/"), "utf-8")
+    CACHE.mkdir(exist_ok=True)
+
+    out, failed = [], 0
+    for p in photos:
+        try:
+            out.append(process(p))
+        except (OSError, ValueError, Image.DecompressionBombError) as e:
+            failed += 1
+            print(f"Satu gambar dilangkau: {type(e).__name__}")
+    if photos and not out:
+        raise SystemExit("Semua gambar gagal diproses; laman lama dikekalkan.")
+
+    out.sort(key=lambda p: p["date"], reverse=True)
+    if out:  # gambar pratonton apabila pautan dikongsi di WhatsApp dan sebagainya
+        shutil.copy(SITE / "img" / f"{out[0]['id']}-l.jpg", SITE / "img" / "cover.jpg")
+    for p in out:
+        del p["date"]
+    (SITE / "photos.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+    used = {f"{p['id']}-{s}.jpg" for p in out for s in SIZES}
+    for f in CACHE.iterdir():
+        if f.name not in used:
+            f.unlink()
+    print(f"Siap: {len(out)} gambar dipaparkan, {failed} dilangkau.")
+
+
+if __name__ == "__main__":
+    main()

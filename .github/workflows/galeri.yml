@@ -1,0 +1,45 @@
+name: Kemas kini galeri
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 * * * *" # setiap jam
+  workflow_dispatch: # butang "Run workflow" untuk kemas kini segera
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: galeri
+
+jobs:
+  bina:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v6 # hanya salinan yang sudah bertanda watermark
+        with:
+          path: cache
+          key: galeri-${{ github.run_id }}
+          restore-keys: galeri-
+      - run: python build.py
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

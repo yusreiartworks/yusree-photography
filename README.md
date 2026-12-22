@@ -1,0 +1,24 @@
+# Yusree Photography
+
+Galeri yang mengambil gambar dari satu folder Google Drive, meletakkan watermark
+secara automatik, dan memaparkannya di GitHub Pages. Gambar asal tidak diterbitkan.
+
+- **Tambah gambar:** masukkan ke dalam folder Drive. Laman disemak setiap jam.
+- **Buang gambar:** keluarkan dari folder Drive.
+- **Kemas kini segera:** Actions > Kemas kini galeri > Run workflow.
+- **Album:** buat subfolder; namanya menjadi nama album.
+- **Tajuk:** nama fail menjadi tajuk, kecuali nama kamera seperti DSCF9999.
+
+## Persediaan sekali sahaja
+
+1. Google Cloud Console: cipta projek, aktifkan Google Drive API, cipta service
+   account (tanpa sebarang role), kemudian cipta kunci JSON untuknya.
+2. Kongsi folder Drive dengan e-mel service account itu sebagai **Viewer** sahaja.
+   Jangan guna "Anyone with the link".
+3. GitHub: Settings > Secrets and variables > Actions, tambah dua secret:
+   `GDRIVE_SA_KEY` (seluruh isi fail JSON) dan `DRIVE_FOLDER_ID` (bahagian akhir
+   pautan folder).
+4. GitHub: Settings > Pages > Source: **GitHub Actions**.
+
+GitHub mematikan jadual dalam repositori awam yang tiada aktiviti selama 60 hari.
+Jika itu berlaku, hidupkan semula di halaman Actions.

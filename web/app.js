@@ -1,0 +1,176 @@
+const $ = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+const phone = matchMedia("(max-width:700px)");
+let all = [], shown = [], tiles = [], limit = 0, at = 0, near = false, closing = false;
+const label = p => [p.title, p.caption].filter(Boolean).join(". ");
+
+function tile(p, i) {
+  const b = document.createElement("button"), im = new Image();
+  b.className = "photo";
+  b.style.setProperty("--r", p.w / p.h);
+  b.style.setProperty("--d", -(i * 2.3 % 7) + "s"); // supaya gambar tidak bergerak serentak
+  b.setAttribute("aria-label", "Besarkan " + (label(p) || "gambar " + (i + 1)));
+  im.loading = i < 8 ? "eager" : "lazy";
+  im.alt = "";
+  im.draggable = false;
+  im.src = `img/${p.id}-s.jpg`;
+  b.append(im);
+  b.onclick = () => open(i);
+  return b;
+}
+
+function draw(album) {
+  shown = album ? all.filter(p => p.album === album) : all;
+  for (const b of $("albums").children) b.setAttribute("aria-pressed", b.dataset.album === album);
+  tiles = shown.map(tile);
+  limit = 0;
+  more();
+  $("note").textContent = shown.length ? "" : "Gambar akan dipamerkan tidak lama lagi.";
+}
+
+/* Tunjuk 4 x 4 gambar di komputer, atau 2 x 6 di telefon, setiap kali. */
+function more() {
+  limit += phone.matches ? 12 : 16;
+  collage();
+}
+
+/* Setiap gambar masuk ke lajur yang paling pendek, jadi tiada gambar dipotong. */
+function collage() {
+  const n = Math.max(1, Math.min(phone.matches ? 2 : 4, shown.length));
+  const cols = Array.from({ length: n }, () => {
+    const el = document.createElement("div");
+    el.className = "col";
+    return { el, h: 0 };
+  });
+  shown.slice(0, limit).forEach((p, i) => {
+    const c = cols.reduce((a, b) => b.h < a.h - .01 ? b : a);
+    c.el.append(tiles[i]);
+    c.h += p.h / p.w + .04;
+  });
+  $("grid").style.setProperty("--cols", n);
+  $("grid").replaceChildren(...(shown.length ? cols.map(c => c.el) : []));
+  $("more").hidden = limit >= shown.length;
+}
+
+/* Saiz gambar: muat skrin, atau 2.4 kali lebih besar apabila dizum. */
+function fit() {
+  const p = shown[at], s = $("stage");
+  const k = Math.min(s.clientWidth / p.w, s.clientHeight / p.h) * (near ? 2.4 : 1);
+  $("big").style.width = p.w * k + "px";
+  $("big").style.height = p.h * k + "px";
+}
+
+function setNear(on, x = .5, y = .5) {
+  const s = $("stage"), b = $("big"), from = b.getBoundingClientRect();
+  near = on;
+  s.classList.toggle("near", on);
+  $("zoom").setAttribute("aria-pressed", on);
+  $("zoom").textContent = on ? "Kecilkan" : "Zoom";
+  fit();
+  s.scrollLeft = b.offsetWidth * x - s.clientWidth / 2;
+  s.scrollTop = b.offsetHeight * y - s.clientHeight / 2;
+  grow(from);
+}
+
+/* Gerakkan gambar dari kedudukan lama ke kedudukan baru, atau sebaliknya. */
+function grow(from, back) {
+  const b = $("big"), to = b.getBoundingClientRect();
+  if (calm.matches || !to.width || !from.width) return Promise.resolve();
+  const start = `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`;
+  b.style.transformOrigin = "0 0";
+  const frames = [{ transform: start }, { transform: "none" }];
+  return b.animate(back ? frames.reverse() : frames,
+    { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.catch(() => {});
+}
+
+function show(i) {
+  const n = shown.length;
+  at = (i + n) % n;
+  if (near) { near = false; $("stage").classList.remove("near"); $("zoom").setAttribute("aria-pressed", false); $("zoom").textContent = "Zoom"; }
+  const p = shown[at], src = `img/${p.id}-l.jpg`;
+  $("big").style.backgroundImage = `url(img/${p.id}-s.jpg)`;
+  $("big").src = src;
+  $("big").alt = label(p) || "Gambar " + (at + 1);
+  $("count").textContent = n > 1 ? `${at + 1} / ${n}` : "";
+  $("cap").textContent = label(p);
+  $("prev").hidden = $("next").hidden = n < 2;
+  if (n > 1) new Image().src = `img/${shown[(at + 1) % n].id}-l.jpg`;
+  fit();
+}
+
+function open(i) {
+  const from = tiles[i].getBoundingClientRect();
+  $("box").showModal();
+  show(i);
+  tiles[i].style.visibility = "hidden";
+  grow(from).then(() => { tiles[i].style.visibility = ""; });
+}
+
+async function shut() {
+  if (closing) return;
+  closing = true;
+  if (near) setNear(false);
+  while (at >= limit) more();
+  const t = tiles[at];
+  t.scrollIntoView({ block: "nearest" });
+  $("box").classList.add("out");
+  t.style.visibility = "hidden";
+  await grow(t.getBoundingClientRect(), true);
+  t.style.visibility = "";
+  $("box").classList.remove("out");
+  $("box").close();
+  t.focus({ preventScroll: true });
+  closing = false;
+}
+
+$("more").onclick = more;
+phone.addEventListener("change", collage);
+$("prev").onclick = () => show(at - 1);
+$("next").onclick = () => show(at + 1);
+$("close").onclick = shut;
+$("zoom").onclick = () => setNear(!near);
+$("box").addEventListener("cancel", e => { e.preventDefault(); shut(); });
+$("stage").onclick = e => {
+  if (e.target !== $("big")) return shut();
+  const r = $("big").getBoundingClientRect();
+  setNear(!near, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+};
+$("stage").onpointermove = e => { // tetikus: gerakkan untuk melihat bahagian lain
+  if (!near || e.pointerType !== "mouse") return;
+  const s = $("stage"), r = s.getBoundingClientRect();
+  s.scrollLeft = (s.scrollWidth - s.clientWidth) * (e.clientX - r.left) / r.width;
+  s.scrollTop = (s.scrollHeight - s.clientHeight) * (e.clientY - r.top) / r.height;
+};
+$("box").addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") show(at - 1);
+  if (e.key === "ArrowRight") show(at + 1);
+});
+addEventListener("resize", () => { if ($("box").open) fit(); });
+
+let x0 = null;
+$("stage").addEventListener("touchstart", e => { x0 = !near && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$("stage").addEventListener("touchend", e => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
+  x0 = null;
+});
+
+// Sukarkan simpanan biasa: klik kanan dan tekan lama. Tangkapan skrin tidak boleh dihalang.
+addEventListener("contextmenu", e => { if (e.target.closest(".photo, #stage")) e.preventDefault(); });
+
+fetch("photos.json", { cache: "no-cache" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(list => {
+    all = list;
+    const names = [...new Set(all.map(p => p.album).filter(Boolean))].sort();
+    if (names.length) $("albums").append(...["", ...names].map(n => {
+      const b = document.createElement("button");
+      b.dataset.album = n;
+      b.textContent = n || "Semua";
+      b.onclick = () => draw(n);
+      return b;
+    }));
+    draw("");
+  })
+  .catch(() => { $("note").textContent = "Gambar tidak dapat dimuatkan. Cuba buka semula halaman ini."; });

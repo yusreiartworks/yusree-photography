@@ -1,0 +1,58 @@
+:root{color-scheme:light;--bg:#ececec;--ink:#1d1d1f;--dim:#565659;--gut:clamp(18px,3.2vw,52px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:400 16px/1.5 Jost,"Century Gothic",sans-serif;overflow-x:clip}
+/* Putih ke kelabu, dengan corak batik bunga raya yang jarang. Kekal di tempatnya semasa ditatal. */
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1}
+body::before{background:linear-gradient(165deg,#fafafa 0%,#f0f0f0 40%,#e2e2e3 75%,#d3d3d5 100%)}
+body::after{background:url(floral.svg) center/clamp(520px,62vw,900px);opacity:.55}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+header{padding:clamp(20px,2.6vw,36px) var(--gut) 14px;text-align:center}
+h1{margin:0;font:400 clamp(24px,2.8vw,42px)/1.25 Marcellus,"Optima","Palatino Linotype",serif;letter-spacing:.035em}
+h1 span{display:inline-block;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 24px;margin-top:8px}
+nav:empty{display:none}
+nav button{color:var(--dim)}
+nav button:hover{color:var(--ink)}
+nav button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-underline-offset:7px}
+main{flex:1}
+#more{display:block;margin:clamp(24px,3vw,44px) auto 0;padding:0 28px;border:1px solid var(--dim)}
+#more:hover{background:var(--ink);color:#fff}
+#note{margin:0;padding:clamp(28px,4vw,56px) var(--gut) 0;text-align:center;color:var(--dim)}
+#note:empty{display:none}
+footer{padding:clamp(48px,7vw,96px) var(--gut) 24px;text-align:center;color:var(--dim);font-size:14px}
+
+/* Gambar terapung: bayang jauh di bawah, dan gerakan naik turun yang perlahan. */
+/* Kolaj: 4 lajur di komputer, 2 di telefon. Lebar terhad apabila gambar masih sedikit. */
+#grid{--gap:clamp(10px,1.3vw,20px);display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:var(--gap);align-items:start;max-width:calc(var(--cols,4)*460px);margin:auto;padding:clamp(8px,1.4vw,20px) var(--gut)}
+#grid:empty{display:none}
+.col{display:grid;gap:var(--gap)}
+.photo{display:block;width:100%;overflow:hidden;aspect-ratio:var(--r);background:#d6d6d8;
+  box-shadow:0 1px 4px rgb(0 0 0/.16),0 12px 22px -6px rgb(0 0 0/.3),0 28px 40px -14px rgb(0 0 0/.34);
+  animation:float 7s ease-in-out infinite alternate;animation-delay:var(--d);transition:scale .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s}
+.photo:hover{scale:1.03;box-shadow:0 2px 6px rgb(0 0 0/.18),0 20px 34px -6px rgb(0 0 0/.34),0 46px 60px -18px rgb(0 0 0/.42)}
+.photo img{display:block;width:100%;height:100%;object-fit:cover}
+@keyframes float{from{translate:0 3px}to{translate:0 -4px}}
+body:has(dialog[open]){overflow:hidden}
+body:has(dialog[open]) .photo{animation-play-state:paused}
+
+dialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:#f4f4f2}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#101010;animation:fade .35s}
+dialog.out::backdrop{opacity:0;transition:opacity .3s}
+dialog.out .bar{opacity:0}
+@keyframes fade{from{opacity:0}}
+#stage{flex:1;min-height:0;display:grid;overflow:hidden}
+#stage.near{overflow:auto;scrollbar-width:none}
+#big{margin:auto;max-width:none;background-size:cover;cursor:zoom-in}
+.near #big{cursor:zoom-out}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px;padding:8px var(--gut);animation:fade .5s}
+.bar p{flex:1 1 60px;margin:0;overflow-wrap:anywhere}
+#count{color:#a9a9a5;margin-right:10px;font-variant-numeric:tabular-nums}
+.bar button{display:inline-flex;align-items:center;color:#c4c4c0}
+.bar button:hover{color:#fff}
+@media(max-width:600px){.bar{gap:0 18px;font-size:15px}.bar p{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}}
+img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
