@@ -1,14 +1,16 @@
-:root{color-scheme:light;--bg:#ececec;--ink:#1d1d1f;--dim:#565659;--gut:clamp(18px,3.2vw,52px)}
+:root{color-scheme:light;--bg:#ececec;--ink:#1d1d1f;--dim:#48484b;--gut:clamp(18px,3.2vw,52px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:400 16px/1.5 Jost,"Century Gothic",sans-serif;overflow-x:clip}
-/* Putih ke kelabu, dengan corak batik bunga raya yang jarang. Kekal di tempatnya semasa ditatal. */
+/* Putih ke kelabu, dengan corak awan larat penuh di atas anyaman kelarai. Kekal di tempatnya semasa ditatal. */
 body::before,body::after{content:"";position:fixed;inset:0;z-index:-1}
 body::before{background:linear-gradient(165deg,#fafafa 0%,#f0f0f0 40%,#e2e2e3 75%,#d3d3d5 100%)}
 body::after{background:url(floral.svg) center/clamp(520px,62vw,900px);opacity:.55}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
 :focus-visible{outline:2px solid currentColor;outline-offset:4px}
 
+/* Cahaya lembut di belakang tulisan supaya ia jelas di atas corak. */
+header,h2,#note,footer{text-shadow:0 0 3px #f3f3f3,0 0 8px #f3f3f3,0 0 16px #f3f3f3,0 0 16px #f3f3f3}
 header{padding:clamp(20px,2.6vw,36px) var(--gut) 14px;text-align:center}
 h1{margin:0;font:400 clamp(24px,2.8vw,42px)/1.25 Marcellus,"Optima","Palatino Linotype",serif;letter-spacing:.035em}
 h1 span{display:inline-block;white-space:nowrap}
@@ -61,4 +63,4 @@ dialog.out .bar{opacity:0}
 @media(max-width:600px){.bar{gap:0 18px;font-size:15px}.bar p{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}}
 img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-@media(max-width:700px){#grid{--max:2}}
+@media(max-width:700px){#grid{--max:2}nav{gap:0 16px}}
