@@ -185,6 +185,11 @@ def main():
     owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "local/local").partition("/")
     page = SITE / "index.html"
     page.write_text(page.read_text("utf-8").replace("{{URL}}", f"https://{owner.lower()}.github.io/{repo}/"), "utf-8")
+    # Nombor versi pada nama fail, supaya pelayar tidak memaparkan reka bentuk lama.
+    for name, user in (("floral.svg", "style.css"), ("style.css", "index.html"), ("app.js", "index.html")):
+        v = hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:8]
+        f = SITE / user
+        f.write_text(f.read_text("utf-8").replace(name, f"{name}?v={v}"), "utf-8")
     CACHE.mkdir(exist_ok=True)
 
     out, failed = [], 0
