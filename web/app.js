@@ -51,22 +51,42 @@ function more() {
   collage();
 }
 
-/* Setiap gambar masuk ke lajur yang paling pendek, jadi tiada gambar dipotong. */
+/* Gambar pada tarikh yang sama duduk dalam satu kumpulan, di bawah tarikhnya. */
 function collage() {
-  const n = Math.max(1, Math.min(phone.matches ? 2 : 4, shown.length));
+  const days = [];
+  shown.slice(0, limit).forEach((p, i) => {
+    if (!days.length || days.at(-1)[0].p.day !== p.day) days.push([]);
+    days.at(-1).push({ p, i });
+  });
+  $("grid").replaceChildren(...days.map(group));
+  $("more").hidden = limit >= shown.length;
+}
+
+/* Setiap gambar masuk ke lajur yang paling pendek, jadi tiada gambar dipotong. */
+function group(items) {
+  const sec = document.createElement("section"), set = document.createElement("div");
+  const n = Math.min(phone.matches ? 2 : 4, items.length);
   const cols = Array.from({ length: n }, () => {
     const el = document.createElement("div");
     el.className = "col";
     return { el, h: 0 };
   });
-  shown.slice(0, limit).forEach((p, i) => {
+  for (const { p, i } of items) {
     const c = cols.reduce((a, b) => b.h < a.h - .01 ? b : a);
     c.el.append(tiles[i]);
     c.h += p.h / p.w + .04;
-  });
-  $("grid").style.setProperty("--cols", n);
-  $("grid").replaceChildren(...(shown.length ? cols.map(c => c.el) : []));
-  $("more").hidden = limit >= shown.length;
+  }
+  set.className = "set";
+  set.style.setProperty("--cols", n);
+  set.append(...cols.map(c => c.el));
+  const { day, dated } = items[0].p;
+  if (dated) { // tarikh muat naik bukan tarikh gambar, jadi ia tidak ditulis
+    const h = document.createElement("h2");
+    h.textContent = new Date(day + "T12:00").toLocaleDateString("ms-MY", { day: "numeric", month: "long", year: "numeric" });
+    sec.append(h);
+  }
+  sec.append(set);
+  return sec;
 }
 
 /* Saiz gambar: muat skrin, atau 2.4 kali lebih besar apabila dizum. */

@@ -27,8 +27,11 @@ main{flex:1}
 footer{padding:clamp(48px,7vw,96px) var(--gut) 24px;text-align:center;color:var(--dim);font-size:14px}
 
 /* Gambar terapung: bayang jauh di bawah, dan gerakan naik turun yang perlahan. */
-/* Kolaj: 4 lajur di komputer, 2 di telefon. Lebar terhad apabila gambar masih sedikit. */
-#grid{--gap:clamp(10px,1.3vw,20px);display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:var(--gap);align-items:start;max-width:calc(var(--cols,4)*460px);margin:auto;padding:clamp(8px,1.4vw,20px) var(--gut)}
+/* Kolaj setiap tarikh: hingga 4 lajur di komputer, 2 di telefon. Lebar lajur sentiasa sama. */
+#grid{--gap:clamp(10px,1.3vw,20px);--max:4;max-width:1840px;margin:auto;padding:clamp(8px,1.4vw,20px) var(--gut)}
+section+section{margin-top:clamp(40px,4.5vw,68px)}
+h2{margin:0 0 14px;text-align:center;font:400 17px/1.4 Marcellus,"Optima",serif;letter-spacing:.03em;color:var(--dim)}
+.set{--w:calc((100% - (var(--max) - 1)*var(--gap))/var(--max));display:grid;grid-template-columns:repeat(var(--cols),var(--w));gap:var(--gap);align-items:start;justify-content:center}
 #grid:empty{display:none}
 .col{display:grid;gap:var(--gap)}
 .photo{display:block;width:100%;overflow:hidden;aspect-ratio:var(--r);background:#d6d6d8;
@@ -58,3 +61,4 @@ dialog.out .bar{opacity:0}
 @media(max-width:600px){.bar{gap:0 18px;font-size:15px}.bar p{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}}
 img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+@media(max-width:700px){#grid{--max:2}}

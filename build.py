@@ -169,7 +169,7 @@ def process(photo):
         w, h = im.size
     return {"id": pid, "w": w, "h": h, "title": title_of(photo["name"]),
             "caption": photo["caption"], "album": photo["album"],
-            "year": date[:4], "date": date, "guess": not taken}
+            "year": date[:4], "day": date[:10], "dated": bool(taken), "date": date, "guess": not taken}
 
 
 def main():
@@ -201,6 +201,7 @@ def main():
     if out:  # gambar pratonton apabila pautan dikongsi di WhatsApp dan sebagainya
         shutil.copy(SITE / "img" / f"{out[0]['id']}-l.jpg", SITE / "img" / "cover.jpg")
     print("Tahun:", dict(Counter(p["year"] for p in out)),
+          "| hari:", len({p["day"] for p in out}),
           "| tanpa tarikh kamera:", sum(p["guess"] for p in out))
     for p in out:
         del p["date"], p["guess"]
