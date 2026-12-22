@@ -244,13 +244,33 @@ $("skill").addEventListener("close", () => history.replaceState(null, "", locati
 addEventListener("hashchange", skill);
 skill();
 
+/* Pop up gambar pilihan semasa galeri dibuka. Gambarnya bergilir setiap hari antara semua pilihan. */
+async function star() {
+  const picks = all.filter(p => p.pick), d = new Date();
+  if (!picks.length || location.hash === "#laporan") return;
+  const p = picks[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % picks.length];
+  const im = $("starp");
+  im.width = p.w;
+  im.height = p.h;
+  im.style.setProperty("--r", p.w / p.h);
+  im.alt = label(p) || "Gambar pilihan";
+  im.src = `img/${p.id}-l.jpg`;
+  $("starc").textContent = label(p);
+  try { await im.decode(); } catch { return; }
+  // Jangan ganggu jika pelawat sudah membuka gambar atau mula menatal.
+  if (!document.querySelector("dialog[open]") && scrollY < 80) $("star").showModal();
+}
+$("starx").onclick = $("starg").onclick = () => $("star").close();
+$("star").onclick = e => { if (e.target === $("star")) $("star").close(); };
+
 // Sukarkan simpanan biasa: klik kanan dan tekan lama. Tangkapan skrin tidak boleh dihalang.
-addEventListener("contextmenu", e => { if (e.target.closest(".photo, #stage")) e.preventDefault(); });
+addEventListener("contextmenu", e => { if (e.target.closest(".photo, #stage, #starp")) e.preventDefault(); });
 
 fetch("photos.json", { cache: "no-cache" })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(list => {
     all = list;
     draw("", "");
+    star();
   })
   .catch(() => { $("note").textContent = "Gambar tidak dapat dimuatkan. Cuba buka semula halaman ini."; });

@@ -105,3 +105,17 @@ body:has(dialog[open]) .photo.pick::after{animation-play-state:paused}
 #skill .yr{margin-top:4px;color:var(--dim)}
 #skill .fine{font-size:14px;color:var(--dim)}
 #skillx{margin-top:6px;text-decoration:underline;text-underline-offset:6px}
+
+/* Pop up gambar pilihan semasa galeri dibuka. */
+#star[open]{display:grid;place-items:center}
+#star::backdrop{background:rgb(16 16 16/.92)}
+#star .frame{position:relative;min-width:min(300px,100vw);outline:0;display:grid;justify-items:center;padding:0 16px;animation:rise .6s cubic-bezier(.2,.8,.2,1)}
+#star h2{margin:0;min-height:48px;display:grid;place-items:center;color:#ffe9a8;font-size:20px;text-shadow:none}
+#starp{display:block;width:min(86vw,560px,calc((100dvh - 170px)*var(--r)));height:auto;outline:3px solid #ffe9a8;
+  box-shadow:0 0 0 4px #c99a2e,0 0 26px 6px rgb(255 205 92/.85),0 0 80px 18px rgb(255 190 60/.45)}
+#starx{position:absolute;top:0;right:12px;width:48px;height:48px;display:grid;place-items:center;color:#fff}
+#starx:hover{color:#ffe9a8}
+#starc{margin:14px 0 0;max-width:min(86vw,560px);text-align:center}
+#starc:empty{display:none}
+#starg{margin-top:12px;min-height:48px;padding:0 12px;text-decoration:underline;text-underline-offset:6px}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.96)}}

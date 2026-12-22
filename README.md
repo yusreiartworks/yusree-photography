@@ -29,6 +29,7 @@ Setiap gambar dinilai pada teknik: rule of thirds, ruang kepala, fokus pada mata
 latar. Gambar yang lulus mendapat bingkai bercahaya. Rupa model tidak dinilai.
 
 - `#pilihan` pada nama fail: jadikan gambar pilihan. `#bukan`: jangan jadikan pilihan.
+- Semasa galeri dibuka, satu gambar pilihan muncul sebagai pop up. Ia bergilir setiap hari.
 - Laporan kemahiran: buka alamat galeri dengan `#laporan` di hujungnya. Ia tidak dipautkan
   di laman, tetapi sesiapa yang tahu alamatnya boleh membukanya.
 
