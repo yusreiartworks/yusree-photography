@@ -20,9 +20,9 @@ from pillow_heif import register_heif_opener
 
 register_heif_opener()
 
-WATERMARK = "Yusrei Artwork by Fujifilm"  # sama dengan tajuk laman
+WATERMARK = "© Yusreiartworks"  # sama dengan tulisan hak cipta laman
 SIZES = {"l": 1600, "s": 800}  # sisi terpanjang, piksel
-RECIPE = "5"  # naikkan nombor ini jika rupa watermark atau saiz diubah
+RECIPE = "6"  # naikkan nombor ini jika rupa watermark atau saiz diubah
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 FOLDER = "application/vnd.google-apps.folder"
 API = "https://www.googleapis.com/drive/v3/files"
