@@ -19,9 +19,26 @@ function tile(p, i) {
   return b;
 }
 
-function draw(album) {
-  shown = album ? all.filter(p => p.album === album) : all;
-  for (const b of $("albums").children) b.setAttribute("aria-pressed", b.dataset.album === album);
+/* Satu baris pilihan: "Semua" dan setiap nama. Baris kosong tidak dipaparkan. */
+function choices(id, names, now, pick) {
+  $(id).replaceChildren(...(names.length ? ["", ...names] : []).map(n => {
+    const b = document.createElement("button");
+    b.textContent = n || "Semua";
+    b.setAttribute("aria-pressed", n === now);
+    b.onclick = () => { pick(n); $(id).querySelector("[aria-pressed=true]").focus({ preventScroll: true }); };
+    return b;
+  }));
+}
+
+/* Album dan tahun ditapis bersama. Senarai sudah disusun dari yang terbaru. */
+function draw(album, year) {
+  const uniq = (list, key) => [...new Set(list.map(p => p[key]).filter(Boolean))].sort();
+  const inAlbum = album ? all.filter(p => p.album === album) : all;
+  const years = uniq(inAlbum, "year").reverse();
+  if (!years.includes(year)) year = "";
+  shown = year ? inAlbum.filter(p => p.year === year) : inAlbum;
+  choices("albums", uniq(all, "album"), album, n => draw(n, year));
+  choices("years", years, year, n => draw(album, n));
   tiles = shown.map(tile);
   limit = 0;
   more();
@@ -163,14 +180,6 @@ fetch("photos.json", { cache: "no-cache" })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(list => {
     all = list;
-    const names = [...new Set(all.map(p => p.album).filter(Boolean))].sort();
-    if (names.length) $("albums").append(...["", ...names].map(n => {
-      const b = document.createElement("button");
-      b.dataset.album = n;
-      b.textContent = n || "Semua";
-      b.onclick = () => draw(n);
-      return b;
-    }));
-    draw("");
+    draw("", "");
   })
   .catch(() => { $("note").textContent = "Gambar tidak dapat dimuatkan. Cuba buka semula halaman ini."; });

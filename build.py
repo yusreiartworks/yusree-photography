@@ -13,6 +13,8 @@ import json
 import os
 import re
 import shutil
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
@@ -29,6 +31,12 @@ API = "https://www.googleapis.com/drive/v3/files"
 ROOT = Path(__file__).parent
 FONT = ROOT / "fonts" / "Marcellus-Regular.ttf"  # sama dengan tajuk laman
 SITE, CACHE = ROOT / "site", ROOT / "cache"
+
+
+def clean_date(text):
+    """Tarikh kamera "2025:10:05 14:03:22" -> "2025-10-05T14:03:22"; kosong jika tidak sah."""
+    m = re.match(r"((?:19|20)\d\d)[:\-](\d\d)[:\-](\d\d)[ T](\d\d:\d\d:\d\d)", str(text or ""))
+    return f"{m[1]}-{m[2]}-{m[3]}T{m[4]}" if m and m[2] != "00" else ""
 
 
 def drive_photos():
@@ -53,7 +61,7 @@ def drive_photos():
         while True:
             params = {
                 "q": f"'{folder}' in parents and trashed = false",
-                "fields": "nextPageToken,files(id,name,mimeType,md5Checksum,createdTime,description)",
+                "fields": "nextPageToken,files(id,name,mimeType,md5Checksum,createdTime,description,imageMediaMetadata(time))",
                 "pageSize": 1000,
                 "includeItemsFromAllDrives": "true",
             }
@@ -68,6 +76,7 @@ def drive_photos():
                         "key": f["id"] + f.get("md5Checksum", ""),
                         "name": f["name"], "album": album,
                         "caption": f.get("description", ""), "date": f["createdTime"],
+                        "taken": clean_date(f.get("imageMediaMetadata", {}).get("time")),
                         "read": lambda i=f["id"]: get(f"{API}/{i}", alt="media").content,
                     }
             token = page.get("nextPageToken")
@@ -87,7 +96,8 @@ def local_photos(folder):
             parts = p.relative_to(base).parts
             yield {"key": str(p) + str(p.stat().st_mtime_ns), "name": p.name,
                    "album": parts[0] if len(parts) > 1 else "", "caption": "",
-                   "date": str(p.stat().st_mtime_ns), "read": p.read_bytes}
+                   "date": datetime.fromtimestamp(p.stat().st_mtime).isoformat(),
+                   "taken": "", "read": p.read_bytes}
 
 
 def to_srgb(im):
@@ -136,8 +146,12 @@ def title_of(name):
 def process(photo):
     pid = hashlib.sha256(f"{RECIPE}|{WATERMARK}|{photo['key']}".encode()).hexdigest()[:20]
     files = {s: CACHE / f"{pid}-{s}.jpg" for s in SIZES}
-    if not all(f.exists() for f in files.values()):
+    # Tarikh gambar diambil: daripada Drive, jika tiada daripada EXIF gambar itu sendiri.
+    taken, note = photo["taken"], CACHE / f"{pid}.txt"
+    if not all(f.exists() for f in files.values()) or not (taken or note.exists()):
         with Image.open(io.BytesIO(photo["read"]())) as raw:
+            exif = raw.getexif().get_ifd(0x8769)
+            note.write_text(clean_date(exif.get(36867) or exif.get(36868)))
             full = to_srgb(ImageOps.exif_transpose(raw))
         for s, edge in SIZES.items():
             im = full.copy()
@@ -147,12 +161,15 @@ def process(photo):
             tmp = files[s].with_suffix(".tmp")
             stamp(clean).save(tmp, "JPEG", quality=84, optimize=True, progressive=True)
             tmp.replace(files[s])
+    taken = taken or note.read_text()
+    date = taken or photo["date"]  # tiada tarikh kamera: guna tarikh muat naik
     for f in files.values():
         shutil.copy(f, SITE / "img" / f.name)
     with Image.open(files["l"]) as im:
         w, h = im.size
     return {"id": pid, "w": w, "h": h, "title": title_of(photo["name"]),
-            "caption": photo["caption"], "album": photo["album"], "date": photo["date"]}
+            "caption": photo["caption"], "album": photo["album"],
+            "year": date[:4], "date": date, "guess": not taken}
 
 
 def main():
@@ -183,10 +200,12 @@ def main():
     out.sort(key=lambda p: p["date"], reverse=True)
     if out:  # gambar pratonton apabila pautan dikongsi di WhatsApp dan sebagainya
         shutil.copy(SITE / "img" / f"{out[0]['id']}-l.jpg", SITE / "img" / "cover.jpg")
+    print("Tahun:", dict(Counter(p["year"] for p in out)),
+          "| tanpa tarikh kamera:", sum(p["guess"] for p in out))
     for p in out:
-        del p["date"]
+        del p["date"], p["guess"]
     (SITE / "photos.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
-    used = {f"{p['id']}-{s}.jpg" for p in out for s in SIZES}
+    used = {f"{p['id']}-{s}.jpg" for p in out for s in SIZES} | {f"{p['id']}.txt" for p in out}
     for f in CACHE.iterdir():
         if f.name not in used:
             f.unlink()
