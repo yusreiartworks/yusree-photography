@@ -81,3 +81,27 @@ header{position:relative}
 .acts :hover{text-decoration:underline;text-underline-offset:6px}
 #send{font-weight:400;text-decoration:underline;text-underline-offset:6px}
 @media(max-width:350px){h1{text-align:left}}
+
+/* Gambar pilihan: bingkai bercahaya keemasan yang berdenyut perlahan. */
+.photo.pick{outline:3px solid #ffe9a8;outline-offset:-1px;z-index:1;position:relative;
+  box-shadow:0 0 0 1px #c99a2e,0 0 14px 3px rgb(255 205 92/.95),0 0 38px 10px rgb(255 190 60/.6),0 22px 40px -14px rgb(0 0 0/.34)}
+.photo.pick::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 16px 2px rgb(255 226 150/.75);animation:glow 3.2s ease-in-out infinite alternate;pointer-events:none}
+.photo.pick:hover{box-shadow:0 0 0 1px #c99a2e,0 0 20px 6px rgb(255 205 92/1),0 0 54px 16px rgb(255 190 60/.7),0 30px 50px -16px rgb(0 0 0/.4)}
+.photo.pick:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+body:has(dialog[open]) .photo.pick::after{animation-play-state:paused}
+#big.pick{box-shadow:0 0 0 2px #ffe9a8,0 0 34px 6px rgb(255 195 70/.55)}
+#picks button[aria-pressed=true]{font-weight:400}
+
+#skill[open]{display:grid;place-items:center}
+#skill::backdrop{background:rgb(16 16 16/.72)}
+#skill .sheet{padding:22px 24px 10px;text-align:left}
+#skill h2{margin:0;text-align:left;font-size:19px;text-shadow:none}
+#skill p{margin:10px 0 0}
+#skill .level{margin:0;font:400 44px/1.2 Marcellus,"Optima",serif;color:var(--ink)}
+#skill .row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:12px}
+#skill .row b{font-weight:400;font-variant-numeric:tabular-nums}
+#skill .row i{grid-column:1/-1;height:6px;background:linear-gradient(90deg,#b98a1f var(--v),#dededf var(--v))}
+#skill .yr{margin-top:4px;color:var(--dim)}
+#skill .fine{font-size:14px;color:var(--dim)}
+#skillx{margin-top:6px;text-decoration:underline;text-underline-offset:6px}

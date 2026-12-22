@@ -1,15 +1,16 @@
 const $ = id => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 const phone = matchMedia("(max-width:700px)");
+let onlyPick = false;
 let all = [], shown = [], tiles = [], limit = 0, at = 0, near = false, closing = false;
 const label = p => [p.title, p.caption].filter(Boolean).join(". ");
 
 function tile(p, i) {
   const b = document.createElement("button"), im = new Image();
-  b.className = "photo";
+  b.className = p.pick ? "photo pick" : "photo";
   b.style.setProperty("--r", p.w / p.h);
   b.style.setProperty("--d", -(i * 2.3 % 7) + "s"); // supaya gambar tidak bergerak serentak
-  b.setAttribute("aria-label", "Besarkan " + (label(p) || "gambar " + (i + 1)));
+  b.setAttribute("aria-label", "Besarkan " + (label(p) || "gambar " + (i + 1)) + (p.pick ? ", gambar pilihan" : ""));
   im.loading = i < 8 ? "eager" : "lazy";
   im.alt = "";
   im.draggable = false;
@@ -33,10 +34,16 @@ function choices(id, names, now, pick) {
 /* Album dan tahun ditapis bersama. Senarai sudah disusun dari yang terbaru. */
 function draw(album, year) {
   const uniq = (list, key) => [...new Set(list.map(p => p[key]).filter(Boolean))].sort();
-  const inAlbum = album ? all.filter(p => p.album === album) : all;
+  const pool = onlyPick ? all.filter(p => p.pick) : all;
+  const inAlbum = album ? pool.filter(p => p.album === album) : pool;
   const years = uniq(inAlbum, "year").reverse();
   if (!years.includes(year)) year = "";
   shown = year ? inAlbum.filter(p => p.year === year) : inAlbum;
+  const total = all.filter(p => p.pick).length, b = document.createElement("button");
+  b.textContent = `Gambar pilihan (${total})`;
+  b.setAttribute("aria-pressed", onlyPick);
+  b.onclick = () => { onlyPick = !onlyPick; draw(album, year); $("picks").firstChild.focus({ preventScroll: true }); };
+  $("picks").replaceChildren(...(total ? [b] : []));
   choices("albums", uniq(all, "album"), album, n => draw(n, year));
   choices("years", years, year, n => draw(album, n));
   tiles = shown.map(tile);
@@ -129,7 +136,8 @@ function show(i) {
   $("big").src = src;
   $("big").alt = label(p) || "Gambar " + (at + 1);
   $("count").textContent = n > 1 ? `${at + 1} / ${n}` : "";
-  $("cap").textContent = label(p);
+  $("cap").textContent = [label(p), p.pick && (p.why.length ? "Pilihan: " + p.why.join(", ") : "Gambar pilihan")].filter(Boolean).join(". ");
+  $("big").classList.toggle("pick", p.pick);
   $("prev").hidden = $("next").hidden = n < 2;
   if (n > 1) new Image().src = `img/${shown[(at + 1) % n].id}-l.jpg`;
   fit();
@@ -208,6 +216,33 @@ $("share").onclick = () => $("card").showModal();
 $("qr").onclick = $("send").onclick = send;
 $("hide").onclick = () => $("card").close();
 $("card").onclick = e => { if (e.target === $("card")) $("card").close(); };
+
+/* Laporan kemahiran untuk jurugambar: buka alamat galeri dengan #laporan di hujungnya. */
+async function skill() {
+  if (location.hash !== "#laporan") return;
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; $("skillb").append(e); return e; };
+  $("skillb").replaceChildren();
+  if (!$("skill").open) $("skill").showModal();
+  try {
+    const r = await (await fetch("laporan.json", { cache: "no-cache" })).json();
+    if (!r.gambar) return add("p", "Belum ada gambar untuk dinilai.");
+    add("p", r.tahap, "level");
+    add("p", `${r.pilihan} daripada ${r.gambar} gambar terpilih. Purata markah teknik ${r.purata} daripada 100.`);
+    const parts = Object.entries(r.bahagian).sort((a, b) => b[1] - a[1]);
+    for (const [n, v] of parts) {
+      const row = add("div", "", "row"), name = document.createElement("span"), val = document.createElement("b"), bar = document.createElement("i");
+      name.textContent = n[0].toUpperCase() + n.slice(1); val.textContent = v; bar.style.setProperty("--v", v + "%");
+      row.append(name, val, bar);
+    }
+    add("p", `Paling kuat: ${parts[0][0]}. Paling perlu dilatih: ${parts.at(-1)[0]}.`);
+    for (const [y, t] of Object.entries(r.tahun).sort((a, b) => b[0] - a[0])) add("p", `${y}: ${t.pilihan} daripada ${t.gambar} terpilih, purata ${t.purata}`, "yr");
+    add("p", "Editorial: sekurang-kurangnya 60% terpilih dan purata 82. Mahir: 30% dan purata 68. Penilaian ini mengukur teknik sahaja; ia tidak dapat menilai ekspresi, cerita atau detik.", "fine");
+  } catch { add("p", "Laporan tidak dapat dimuatkan."); }
+}
+$("skillx").onclick = () => $("skill").close();
+$("skill").addEventListener("close", () => history.replaceState(null, "", location.pathname));
+addEventListener("hashchange", skill);
+skill();
 
 // Sukarkan simpanan biasa: klik kanan dan tekan lama. Tangkapan skrin tidak boleh dihalang.
 addEventListener("contextmenu", e => { if (e.target.closest(".photo, #stage")) e.preventDefault(); });

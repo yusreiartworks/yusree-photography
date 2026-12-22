@@ -21,6 +21,7 @@ import segno
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
 from pillow_heif import register_heif_opener
 
+import nilai
 from betul import improve
 
 register_heif_opener()
@@ -31,6 +32,7 @@ RECIPE = "7"  # naikkan nombor ini jika rupa watermark, saiz atau pembetulan cah
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 FOLDER = "application/vnd.google-apps.folder"
 API = "https://www.googleapis.com/drive/v3/files"
+TAGS = "asal|betulkan|pilihan|bukan"
 ROOT = Path(__file__).parent
 FONT = ROOT / "fonts" / "Marcellus-Regular.ttf"  # sama dengan tajuk laman
 SITE, CACHE = ROOT / "site", ROOT / "cache"
@@ -138,12 +140,17 @@ def stamp(im):
 
 def wish(photo):
     """#asal: jangan sentuh gambar ini. #betulkan: betulkan juga masalah yang ringan."""
-    tags = re.findall(r"(?i)#(asal|betulkan)\b", f"{photo['name']} {photo['caption']}")
-    return tags[0].lower() if tags else ""
+    tags = tags_of(photo)
+    return "asal" if "asal" in tags else "betulkan" if "betulkan" in tags else ""
+
+
+def tags_of(photo):
+    """#pilihan dan #bukan: pilih atau tolak gambar pilihan sendiri, mengatasi penilaian automatik."""
+    return {t.lower() for t in re.findall(rf"(?i)#({TAGS})\b", f"{photo['name']} {photo['caption']}")}
 
 
 def untag(text):
-    return re.sub(r"(?i)\s*#(asal|betulkan)\b", "", text).strip()
+    return re.sub(rf"(?i)\s*#({TAGS})\b", "", text).strip()
 
 
 def title_of(name):
@@ -185,7 +192,8 @@ def process(photo):
     files = {s: CACHE / f"{pid}-{s}.jpg" for s in SIZES}
     # Tarikh gambar diambil: daripada Drive, jika tiada daripada EXIF gambar itu sendiri.
     taken, note = photo["taken"], CACHE / f"{pid}.txt"
-    if not all(f.exists() for f in files.values()) or not (taken or note.exists()):
+    marks = CACHE / f"{pid}-n{nilai.VERSION}.json"
+    if not all(f.exists() for f in (*files.values(), marks)) or not (taken or note.exists()):
         with Image.open(io.BytesIO(photo["read"]())) as raw:
             exif = raw.getexif().get_ifd(0x8769)
             note.write_text(clean_date(exif.get(36867) or exif.get(36868)))
@@ -197,6 +205,11 @@ def process(photo):
                 print("Pembetulan:", ", ".join(fixed) or "tidak perlu")
             except Exception as e:  # gambar tetap dipaparkan seperti asal
                 print(f"Pembetulan gagal, gambar asal digunakan: {type(e).__name__}")
+        try:
+            marks.write_text(json.dumps(nilai.judge(full)))
+        except Exception as e:  # gambar tetap dipaparkan, cuma tanpa penilaian
+            print(f"Penilaian gagal: {type(e).__name__}")
+            marks.write_text("null")
         for s, edge in SIZES.items():
             im = full.copy()
             im.thumbnail((edge, edge), Image.Resampling.LANCZOS)
@@ -211,9 +224,14 @@ def process(photo):
         shutil.copy(f, SITE / "img" / f.name)
     with Image.open(files["l"]) as im:
         w, h = im.size
+    mark, tags = json.loads(marks.read_text()), tags_of(photo)
+    pick = "pilihan" in tags or bool(mark and mark["pilihan"]) and "bukan" not in tags
+    why = [nilai.NAMES[k] for k, v in mark["bahagian"].items() if v >= .7] if pick and mark else []
+    why.sort(key=lambda n: n != nilai.NAMES["thirds"])
     return {"id": pid, "w": w, "h": h, "title": title_of(untag(Path(photo["name"]).stem) + ".jpg"),
             "caption": untag(photo["caption"]), "album": photo["album"],
-            "year": date[:4], "day": date[:10], "dated": bool(taken), "date": date, "guess": not taken}
+            "year": date[:4], "day": date[:10], "dated": bool(taken), "pick": pick, "why": why,
+            "date": date, "guess": not taken, "mark": mark, "file": marks.name}
 
 
 def main():
@@ -255,10 +273,14 @@ def main():
     print("Tahun:", dict(Counter(p["year"] for p in out)),
           "| hari:", len({p["day"] for p in out}),
           "| tanpa tarikh kamera:", sum(p["guess"] for p in out))
+    summary = nilai.report([(p["year"], p["mark"]) for p in out if p["mark"]])
+    (SITE / "laporan.json").write_text(json.dumps(summary, ensure_ascii=False), "utf-8")
+    print("Gambar pilihan:", sum(p["pick"] for p in out))
+    used = {p["file"] for p in out}
     for p in out:
-        del p["date"], p["guess"]
+        del p["date"], p["guess"], p["mark"], p["file"]
     (SITE / "photos.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")
-    used = {f"{p['id']}-{s}.jpg" for p in out for s in SIZES} | {f"{p['id']}.txt" for p in out}
+    used |= {f"{p['id']}-{s}.jpg" for p in out for s in SIZES} | {f"{p['id']}.txt" for p in out}
     for f in CACHE.iterdir():
         if f.name not in used:
             f.unlink()
